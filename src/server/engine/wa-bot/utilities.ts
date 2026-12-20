@@ -590,17 +590,28 @@ export function parseDuckDuckGoHtmlResults(html: string, limit = 5): WebSearchHi
   return hits;
 }
 
-export async function searchWeb(query: string, limit = 5): Promise<WebSearchHit[]> {
+export async function searchWeb(query: string, limit = 5, signal?: AbortSignal): Promise<WebSearchHit[]> {
   const q = query.trim();
   if (!q) {
     throw new Error('Masukkan kata kunci pencarian. Contoh: .cari harga emas hari ini');
+  }
+
+  if (signal?.aborted) {
+    throw signal.reason || new Error('Aborted');
   }
 
   // Primary: DuckDuckGo HTML endpoint (no API key, real web results)
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    const abortHandler = () => {
+      controller.abort();
+    };
+    signal?.addEventListener('abort', abortHandler, { once: true });
     try {
+      if (signal?.aborted) {
+        throw signal.reason || new Error('Aborted');
+      }
       const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}&kl=id-id`, {
         signal: controller.signal,
         headers: {
@@ -616,13 +627,24 @@ export async function searchWeb(query: string, limit = 5): Promise<WebSearchHit[
       }
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abortHandler);
     }
-  } catch {
+  } catch (err: unknown) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      throw signal?.reason || err;
+    }
     // fall through to Wikipedia search fallback
+  }
+
+  if (signal?.aborted) {
+    throw signal.reason || new Error('Aborted');
   }
 
   // Fallback: Wikipedia multi-result search (ID then EN)
   for (const lang of ['id', 'en'] as const) {
+    if (signal?.aborted) {
+      throw signal.reason || new Error('Aborted');
+    }
     try {
       const data = await fetchJson<{
         query?: { search?: Array<{ title: string; snippet?: string }> };
@@ -639,9 +661,16 @@ export async function searchWeb(query: string, limit = 5): Promise<WebSearchHit[
           url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(it.title.replace(/\s+/g, '_'))}`,
         }));
       }
-    } catch {
+    } catch (err: unknown) {
+      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+        throw signal?.reason || err;
+      }
       // try next lang
     }
+  }
+
+  if (signal?.aborted) {
+    throw signal.reason || new Error('Aborted');
   }
 
   throw new Error(`Tidak ditemukan hasil untuk "${q}".`);
