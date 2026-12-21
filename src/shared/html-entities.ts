@@ -38,6 +38,9 @@ function decodeOnce(input: string): string {
  * double-encoded entities such as `&amp;gt;` -> `>` safely in up to 3 passes.
  */
 export function decodeHtmlEntities(input: string): string {
+  if (typeof input !== 'string') {
+    throw new TypeError(`Expected string input for decodeHtmlEntities, got ${typeof input}`);
+  }
   if (!input || !input.includes('&')) return input;
   let current = input;
   for (let pass = 0; pass < 3; pass += 1) {
