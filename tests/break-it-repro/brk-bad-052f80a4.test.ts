@@ -25,4 +25,11 @@ describe('readRuntimeFile bad input handling', () => {
 
     expect(() => readRuntimeFile(scratchDir)).toThrow();
   });
+
+  it('throws on invalid types / missing pid in runtime file', () => {
+    const filePath = path.join(scratchDir, '.runtime.json');
+    fs.writeFileSync(filePath, JSON.stringify({ pid: 'not-a-number', url: 'http://localhost' }), 'utf8');
+
+    expect(() => readRuntimeFile(scratchDir)).toThrow();
+  });
 });
