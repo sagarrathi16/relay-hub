@@ -355,8 +355,11 @@ export async function computeMediaDHashes(
           hashes.push(hash);
         }
       }
-    } catch {
-      // Non-fatal: skip perceptual hash on network/decode error
+    } catch (err: unknown) {
+      if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TypeError' || err.message.includes('Network failure'))) {
+        throw err;
+      }
+      // Non-fatal: skip perceptual hash on other decode/unexpected errors
     }
   }
 
